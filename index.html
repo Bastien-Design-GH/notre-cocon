@@ -555,6 +555,7 @@ async function enterSB(user){
   B.uid=user.id;S.email=user.email;
   const {data,error}=await sb.rpc("cocon_state");
   if(error){S.phase="offline";render();return;}
+  if(data.locked&&data.role){S.role=data.role;S.phase="locked";render();return;}
   if(!data.role){S.taken=data.taken||[];S.phase=S.taken.length>=2?"stranger":"claim";render();return;}
   S.role=data.role;S.live=true;S.phase="ready";
   await sbFetch(true);
@@ -649,6 +650,7 @@ function render(){
   if(S.phase==="loading")kids.push(h("div",{class:"empty"},h("b",null,"Ouverture du cocon…"),"Un instant."));
   else if(S.phase==="login")kids.push(h("div",{class:"scene",html:SCENES().accueil}),viewLogin());
   else if(S.phase==="claim")kids.push(h("div",{class:"scene",html:SCENES().accueil}),viewClaim());
+  else if(S.phase==="locked")kids.push(h("div",{class:"empty"},h("b",null,"Le cocon est verrouillé par sécurité"),"Une activité inhabituelle a été détectée. Vos données sont intactes et protégées. Bastien est prévenu et doit valider la réouverture."));
   else if(S.phase==="offline")kids.push(h("div",{class:"empty"},h("b",null,"Les données ne répondent pas"),"Vérifie la connexion, puis rouvre la page."));
   else if(S.phase==="stranger")kids.push(h("div",{class:"empty"},h("b",null,"Cet espace est réservé à Bastien et Agathe"),"Les deux places sont déjà prises par d'autres comptes.",B.mode==="sb"?h("div",{style:"margin-top:10px"},h("button",{class:"btn",onclick:()=>sb.auth.signOut().then(()=>location.reload())},"Changer de compte")):null));
   else{
