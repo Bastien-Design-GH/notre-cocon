@@ -523,6 +523,26 @@ const api={
 /* ----- version en ligne : Supabase ----- */
 const SB_URL="https://qjgwsisvclfqldunjgon.supabase.co",SB_KEY="sb_publishable_kp5R9-GG4Cp3aBX8V4JxaA_nUBmXHEk";
 let sb=null,rt=0;
+/* ----- notifications sur le téléphone (Web Push) ----- */
+const VAPID_PUBLIC="BAawdcjG9WLovLC3L6WRCx-rrH61mH9TGy6XXdXTMmQkKaJodCVKlr4_gkRuNqXEaW_8s9VIXeI_6ECWSCTy8-k";
+const pushOK=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+const standalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+let SWREG=null;
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").then(r=>SWREG=r).catch(()=>{});
+function b64u(s){const p="=".repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(b,c=>c.charCodeAt(0));}
+async function savePush(){const reg=SWREG||await navigator.serviceWorker.ready;
+  const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUBLIC)});
+  const {error}=await sb.rpc("save_push",{sub:sub.toJSON()});if(error)throw error;}
+async function enablePush(){
+  if(!pushOK()){toast(standalone()?"Ce téléphone ne prend pas en charge les notifications.":"Ouvre Notre cocon depuis son icône sur l'écran d'accueil, puis réessaie.");return;}
+  let perm=Notification.permission;
+  if(perm==="default")perm=await Notification.requestPermission();
+  if(perm!=="granted"){toast("Notifications refusées. Tu peux les autoriser dans Réglages, puis Notifications, puis Notre cocon.");render();return;}
+  try{await savePush();try{localStorage.setItem("cocon-push","on")}catch(e){}toast("Notifications activées sur ce téléphone.");}
+  catch(e){toast("Activation impossible pour l'instant. Réessaie dans un instant.");}
+  render();
+}
+const pushState=()=>!pushOK()?"none":Notification.permission==="granted"&&(()=>{try{return localStorage.getItem("cocon-push")==="on"}catch(e){return false}})()?"on":Notification.permission==="denied"?"denied":"off";
 const sbFail=()=>{toast("Enregistrement impossible. Réessaie dans un instant.");sbFetch(true);return false;};
 async function sbPut(col,id,data){
   const a=mem(col),i=a.findIndex(x=>x.id===id),row={id,...data};i<0?a.push(row):a[i]=row;render();
@@ -558,6 +578,7 @@ async function enterSB(user){
   if(data.locked&&data.role){S.role=data.role;S.phase="locked";render();return;}
   if(!data.role){S.taken=data.taken||[];S.phase=S.taken.length>=2?"stranger":"claim";render();return;}
   S.role=data.role;S.live=true;S.phase="ready";
+  if(pushOK()&&Notification.permission==="granted")savePush().then(()=>{try{localStorage.setItem("cocon-push","on")}catch(e){}}).catch(()=>{});
   await sbFetch(true);
   sb.channel("cocon").on("postgres_changes",{event:"*",schema:"public",table:"items"},soon)
     .on("postgres_changes",{event:"*",schema:"public",table:"private_items"},soon).subscribe();
@@ -679,7 +700,11 @@ function viewAccueil(){
   const tile=(k,ic,title,big,sub)=>h("button",{class:"card tile",onclick:()=>go(k)},h("span",{class:"tico"},icon(ic)),
     cnt(k)?h("span",{class:"pill blush tnew"},cnt(k)+(cnt(k)>1?" nouveaux":" nouveau")):null,h("b",null,title),h("span",{class:"tbig"},big),h("span",{class:"muted"},sub));
   const pl=(n,a,b)=>n+" "+(n>1?b:a);
-  return [head((hr<6?"Bonne nuit":hr<18?"Bonjour":"Bonsoir")+" "+NAME[me],"Tout votre cocon d'un coup d'œil."),
+  const ps=B.mode==="sb"?pushState():"on";
+  const pushCard=ps==="on"?null:h("div",{class:"card draw"},h("span",{html:I.mail,style:"display:inline-grid;width:28px"}),
+    h("span",{class:"grow"},ps==="denied"?"Les notifications sont bloquées. Autorise-les dans Réglages, puis Notifications, puis Notre cocon.":ps==="none"&&!standalone()?"Pour recevoir les nouveautés de "+NAME[ot]+", ouvre Notre cocon depuis son icône sur l'écran d'accueil.":"Reçois une notification quand "+NAME[ot]+" ajoute quelque chose."),
+    ps==="off"?h("button",{class:"btn primary",onclick:enablePush},"Activer"):null);
+  return [head((hr<6?"Bonne nuit":hr<18?"Bonjour":"Bonsoir")+" "+NAME[me],"Tout votre cocon d'un coup d'œil."),pushCard,
     nw.length?h("div",{class:"card newslist"},h("div",{class:"row",style:"padding:8px 10px 2px"},h("h2",{style:"font-size:1.1rem"},"Nouveautés de "+NAME[ot]),h("span",{class:"pill blush"},nw.length)),
       nw.slice(0,6).map(n=>h("button",{onclick:()=>go(n.tab)},avatar(ot,"sm"),h("span",{class:"grow",style:"overflow-wrap:anywhere"},n.text),h("span",{html:I.right,style:"display:inline-grid;width:18px"})))):null,
     h("div",{class:"tiles"},
