@@ -201,7 +201,18 @@ details.fold>.grid,details.fold>.stack{margin-top:10px}
 .ev.past{opacity:.75}
 
 /* accueil */
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.pv{display:flex;flex-direction:column;gap:7px;margin-top:8px;padding-top:10px;border-top:2px dashed color-mix(in srgb,var(--line) 35%,transparent)}
+.pvr{display:flex;align-items:center;gap:9px;min-width:0;font-size:.9rem;font-weight:700}
+.pvr .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pvr .s{flex:none;color:var(--muted);font-size:.8rem;font-weight:800}
+.pth{width:34px;height:34px;border-radius:10px;border:2px solid var(--line);overflow:hidden;flex:none;display:grid;place-items:center;background:var(--surface-2);color:var(--moka)}
+.pth img{width:100%;height:100%;object-fit:cover;display:block}.pth svg{width:18px;height:18px}
+.pstrip{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pstrip span{aspect-ratio:1;border-radius:10px;border:2px solid var(--line);overflow:hidden;background:var(--surface-2);display:grid;place-items:center;color:var(--moka)}
+.pstrip img{width:100%;height:100%;object-fit:cover;display:block}.pstrip svg{width:20px;height:20px}
+.pvq{font-family:var(--display);font-weight:600;font-size:1rem;line-height:1.3}
+.pvn{font-size:.85rem;color:var(--muted);font-weight:700}
 .tile{position:relative;text-align:left;padding:14px;display:flex;flex-direction:column;gap:4px;cursor:pointer;min-width:0}
 .tile:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
 .tile .tico{width:42px;height:42px;border-radius:14px;border:2px solid var(--line);display:grid;place-items:center;background:var(--honey-soft);margin-bottom:4px}
@@ -645,11 +656,12 @@ let raf=0;function schedule(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0
 /* ---------- rendu ---------- */
 const TABS=[["accueil","Accueil","home","Accueil"],["cadeaux","Cadeaux","gift","Cadeaux"],["envies","Envies","heartLine","Envies à deux"],["dates","Dates","cal","Nos dates"],["question","Question","ask","Question du jour"],["mots","Mots","mail","Petits mots"],["souvenirs","Souvenirs","photo","Souvenirs"]];
 let SEEN=null;try{SEEN=JSON.parse(localStorage.getItem("cocon-seen")||"null")}catch(e){}
-if(!SEEN){SEEN={};["envies","dates","souvenirs"].forEach(k=>SEEN[k]=Date.now());}
-function markSeen(k){if(!(k in SEEN)&&!["envies","dates","souvenirs"].includes(k))return;SEEN[k]=Date.now();try{localStorage.setItem("cocon-seen",JSON.stringify(SEEN))}catch(e){}}
+if(!SEEN){SEEN={};["cadeaux","envies","dates","souvenirs"].forEach(k=>SEEN[k]=Date.now());}
+function markSeen(k){if(!(k in SEEN)&&!["cadeaux","envies","dates","souvenirs"].includes(k))return;SEEN[k]=Date.now();try{localStorage.setItem("cocon-seen",JSON.stringify(SEEN))}catch(e){}}
 function news(){ // ce que l'autre a ajouté depuis ma dernière visite (jamais les cadeaux)
   if(!S.role)return[];const me=S.role,ot=other(),td=today(),n=[],since=k=>SEEN[k]||0;
   S.mots.filter(m=>m.to===me&&!m.readAt).forEach(m=>n.push({tab:"mots",at:m.at,text:NAME[ot]+" t'a laissé un mot"}));
+  S.gifts.filter(g=>g.owner===ot&&g.status!=="offered"&&(g.at||0)>since("cadeaux")).forEach(g=>n.push({tab:"cadeaux",at:g.at,text:"Nouvelle idée cadeau : "+g.title}));
   S.envies.filter(e=>e.by===ot&&e.at>since("envies")).forEach(e=>n.push({tab:"envies",at:e.at,text:"Nouvelle envie : "+e.title}));
   S.dates.filter(d=>d.by===ot&&d.at>since("dates")).forEach(d=>n.push({tab:"dates",at:d.at,text:"Nouvelle date : "+d.title}));
   S.souvenirs.filter(m=>m.by===ot&&m.at>since("souvenirs")).forEach(m=>n.push({tab:"souvenirs",at:m.at,text:(m.img?"Nouvelle photo dans Souvenirs : ":"Nouveau souvenir : ")+m.title}));
@@ -697,8 +709,24 @@ function viewAccueil(){
   const unreadM=S.mots.filter(m=>m.to===me&&!m.readAt).length;
   const lastS=S.souvenirs.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];
   const cnt=k=>nw.filter(n=>n.tab===k).length;
-  const tile=(k,ic,title,big,sub)=>h("button",{class:"card tile",onclick:()=>go(k)},h("span",{class:"tico"},icon(ic)),
-    cnt(k)?h("span",{class:"pill blush tnew"},cnt(k)+(cnt(k)>1?" nouveaux":" nouveau")):null,h("b",null,title),h("span",{class:"tbig"},big),h("span",{class:"muted"},sub));
+  const tile=(k,ic,title,big,sub,pv)=>h("button",{class:"card tile",onclick:()=>go(k)},h("span",{class:"tico"},icon(ic)),
+    cnt(k)?h("span",{class:"pill blush tnew"},cnt(k)+(cnt(k)>1?" nouveaux":" nouveau")):null,h("b",null,title),h("span",{class:"tbig"},big),h("span",{class:"muted"},sub),
+    pv&&pv.length?h("span",{class:"pv"},pv):null);
+  const img=x=>x&&/^data:image\//.test(x)?h("img",{src:x,alt:""}):null;
+  const th=(src,ic)=>h("span",{class:"pth"},img(src)||icon(ic));
+  const row=(lead,t,s)=>h("span",{class:"pvr"},lead,h("span",{class:"t"},t),s?h("span",{class:"s"},s):null);
+  const pvGifts=S.gifts.filter(g=>g.owner===ot&&g.status!=="offered").sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,3)
+    .map(g=>row(th(g.img,g.cat||"autre"),g.title,g.price?price(g.price):""));
+  const pvEnv=openE.slice().sort((a,b)=>(hs(a)[me]?1:0)-(hs(b)[me]?1:0)||(b.at||0)-(a.at||0)).slice(0,3)
+    .map(e=>row(th(null,e.cat),e.title,hs(e).bastien&&hs(e).agathe?"à deux":hs(e)[me]?"attend "+NAME[ot]:"pour toi ?"));
+  const pvDates=S.dates.map(d=>({...d,when:occ(d)})).filter(d=>daysTo(d.when)>=0).sort((a,b)=>a.when.localeCompare(b.when)).slice(0,3)
+    .map(d=>row(h("span",{class:"pill "+(daysTo(d.when)===0?"blush":"honey")},daysTo(d.when)===0?"Auj.":"J-"+daysTo(d.when)),d.title,new Intl.DateTimeFormat("fr-FR",{day:"numeric",month:"short"}).format(parse(d.when))));
+  const pvQ=[h("span",{class:"pvq"},qOfDay(td)),h("span",{class:"pvr"},avatar("bastien","sm"),h("span",{class:"s"},S.qotd.some(x=>x.id===td+"_bastien")?"a répondu":"pas encore"),avatar("agathe","sm"),h("span",{class:"s"},S.qotd.some(x=>x.id===td+"_agathe")?"a répondu":"pas encore"))];
+  const lastRead=S.mots.filter(m=>m.to===me&&m.readAt).sort((a,b)=>b.at-a.at)[0];
+  const pvMots=unreadM?[row(h("span",{class:"pth",html:`<svg viewBox="-3 -3 36 27">${ENVL(0,0)}</svg>`}),"Une enveloppe de "+NAME[ot]+" t'attend","à ouvrir")]
+    :lastRead?[h("span",{class:"pvn"},"Dernier mot de "+NAME[ot]+" :"),h("span",{class:"pvr"},h("span",{class:"t",style:"white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-weight:600"},lastRead.text))]:[];
+  const photos=S.souvenirs.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,4);
+  const pvSouv=photos.length?[h("span",{class:"pstrip"},photos.map(m=>h("span",{title:m.title},img(m.img)||icon("photo"))))]:[];
   const pl=(n,a,b)=>n+" "+(n>1?b:a);
   const ps=B.mode==="sb"?pushState():"on";
   const pushCard=ps==="on"?null:h("div",{class:"card draw"},h("span",{html:I.mail,style:"display:inline-grid;width:28px"}),
@@ -708,12 +736,12 @@ function viewAccueil(){
     nw.length?h("div",{class:"card newslist"},h("div",{class:"row",style:"padding:8px 10px 2px"},h("h2",{style:"font-size:1.1rem"},"Nouveautés de "+NAME[ot]),h("span",{class:"pill blush"},nw.length)),
       nw.slice(0,6).map(n=>h("button",{onclick:()=>go(n.tab)},avatar(ot,"sm"),h("span",{class:"grow",style:"overflow-wrap:anywhere"},n.text),h("span",{html:I.right,style:"display:inline-grid;width:18px"})))):null,
     h("div",{class:"tiles"},
-      tile("cadeaux","gift","Cadeaux",pl(mine,"idée","idées"),"dans ta liste · "+theirs+" dans celle de "+NAME[ot]),
-      tile("envies","heartLine","Envies à deux",toPlan?toPlan+" à planifier":wait?wait+" en attente de toi":pl(S.envies.length,"envie","envies"),toPlan?"Validées par vous deux":wait?"Dis « Moi aussi » si ça te tente":"Proposez-en une nouvelle"),
-      tile("dates","cal","Nos dates",up?(daysTo(up.when)===0?"Aujourd'hui":"J-"+daysTo(up.when)):"Rien de prévu",up?up.title:"Ajoutez votre prochain moment"),
-      tile("question","ask","Question du jour",!myQ?"À toi de répondre":!otQ?"En attente de "+NAME[ot]:"Réponses dévoilées",qOfDay(td)),
-      tile("mots","mail","Petits mots",unreadM?unreadM+" à ouvrir":"Aucun nouveau mot","Écrire un mot à "+NAME[ot]),
-      tile("souvenirs","photo","Souvenirs",pl(S.souvenirs.length,"souvenir","souvenirs"),lastS?"Dernier : "+lastS.title:"Ajoutez votre premier souvenir"))];
+      tile("cadeaux","gift","Cadeaux",pl(mine,"idée","idées"),"dans ta liste · "+theirs+" dans celle de "+NAME[ot],pvGifts.length?[h("span",{class:"pvn"},"Dernières idées de "+NAME[ot]+" :"),...pvGifts]:[]),
+      tile("envies","heartLine","Envies à deux",toPlan?toPlan+" à planifier":wait?wait+" en attente de toi":pl(S.envies.length,"envie","envies"),toPlan?"Validées par vous deux":wait?"Dis « Moi aussi » si ça te tente":"Proposez-en une nouvelle",pvEnv),
+      tile("dates","cal","Nos dates",up?(daysTo(up.when)===0?"Aujourd'hui":"J-"+daysTo(up.when)):"Rien de prévu",up?up.title:"Ajoutez votre prochain moment",pvDates),
+      tile("question","ask","Question du jour",!myQ?"À toi de répondre":!otQ?"En attente de "+NAME[ot]:"Réponses dévoilées","",pvQ),
+      tile("mots","mail","Petits mots",unreadM?unreadM+" à ouvrir":"Aucun nouveau mot","Écrire un mot à "+NAME[ot],pvMots),
+      tile("souvenirs","photo","Souvenirs",pl(S.souvenirs.length,"souvenir","souvenirs"),lastS?"Dernier : "+lastS.title:"Ajoutez votre premier souvenir",pvSouv))];
 }
 /* ----- connexion (version en ligne avec comptes) ----- */
 function viewLogin(){
